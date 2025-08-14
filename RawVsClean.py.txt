@@ -1,0 +1,45 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Load DLC raw 
+raw_df = pd.read_csv("c-21082024-145436-raw.csv", header=[0, 1], low_memory=False)
+
+# Load DLC cleaned
+cleaned_df = pd.read_csv("c-21082024-145436-clean.csv")
+
+raw_x = pd.to_numeric(raw_df[('DLC_Resnet50_Mouse Tracking Apr15shuffle1_snapshot_060', 'nose')], errors='coerce').astype(float).values.flatten()
+raw_y = pd.to_numeric(raw_df[('DLC_Resnet50_Mouse Tracking Apr15shuffle1_snapshot_060', 'nose.1')], errors='coerce').astype(float).values.flatten()
+
+
+cleaned_x = pd.to_numeric(cleaned_df['nose_x'], errors='coerce').astype(float).values.flatten()
+cleaned_y = pd.to_numeric(cleaned_df['nose_y'], errors='coerce').astype(float).values.flatten()
+
+# Align arrays by trimming to shortest common length
+min_len = min(len(raw_x), len(cleaned_x), len(raw_y), len(cleaned_y))
+raw_x = raw_x[:min_len]
+raw_y = raw_y[:min_len]
+cleaned_x = cleaned_x[:min_len]
+cleaned_y = cleaned_y[:min_len]
+frames = range(min_len)
+
+# Plot raw vs. cleaned
+fig, axes = plt.subplots(2, 1, figsize=(14, 6), sharex=True)
+
+# --- X Coordinate ---
+axes[0].plot(frames, raw_x, 'r--', alpha=0.3, label='Raw X')
+axes[0].plot(frames, cleaned_x, color='black', label='Cleaned X')
+axes[0].set_title('Nose - X Coordinate (Raw vs Cleaned)')
+axes[0].set_ylabel('X Coord')
+axes[0].legend()
+
+# --- Y Coordinate ---
+axes[1].plot(frames, raw_y, 'r--', alpha=0.3, label='Raw Y')
+axes[1].plot(frames, cleaned_y, color='black', label='Cleaned Y')
+axes[1].set_title('Nose - Y Coordinate (Raw vs Cleaned)')
+axes[1].set_ylabel('Y Coord')
+axes[1].set_xlabel('Frame')
+axes[1].legend()
+
+plt.tight_layout()
+plt.show()

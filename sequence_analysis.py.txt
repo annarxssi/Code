@@ -1,0 +1,82 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from collections import Counter
+
+csv_path = r'C:\Users\annar\Downloads\AF-AL\a-21082024-142955-MR.csv'
+behaviors = ['stalking', 'freezing', 'reorienting', 'attack']
+frame_cutoff = 40321 
+
+def extract_bouts(series):
+    bouts = []
+    start = None
+    for i, val in enumerate(series):
+        if val == 1 and start is None:
+            start = i
+        elif val == 0 and start is not None:
+            bouts.append((start, i - 1))
+            start = None
+    if start is not None:
+        bouts.append((start, len(series) - 1))
+    return bouts
+
+def main():
+    df = pd.read_csv(csv_path)
+    df = df.iloc[:2050]  
+
+    print("CSV columns:", df.columns)
+
+    all_bouts = []
+    for behavior in behaviors:
+        if behavior not in df.columns:
+            print(f"Warning: behavior '{behavior}' not found in CSV columns!")
+            continue
+        bouts = extract_bouts(df[behavior])
+        for start, end in bouts:
+            all_bouts.append({'behavior': behavior, 'start': start, 'end': end})
+
+    # Sort bouts by start frame
+    all_bouts.sort(key=lambda x: x['start'])
+
+    print("\nExtracted Bouts:")
+    for bout in all_bouts:
+        print(f"{bout['behavior']:12} from frame {bout['start']:6} to {bout['end']:6}")
+
+    # Calculate behaviour transitions
+    transitions = Counter()
+    for i in range(len(all_bouts) - 1):
+        curr = all_bouts[i]['behavior']
+        nxt = all_bouts[i + 1]['behavior']
+        transitions[(curr, nxt)] += 1
+
+    outgoing = Counter()
+    for (curr, nxt), count in transitions.items():
+        outgoing[curr] += count
+
+    transition_probs = {}
+    for (curr, nxt), count in transitions.items():
+        transition_probs[(curr, nxt)] = count / outgoing[curr]
+
+    print("\nTransition Probabilities:")
+    for curr in behaviors:
+        for nxt in behaviors:
+            p = transition_probs.get((curr, nxt), 0)
+            print(f"P({nxt} | {curr}) = {p:.2f}")
+        print()
+
+    # Create transition matrix for heatmap
+    matrix = pd.DataFrame(0, index=behaviors, columns=behaviors)
+    for (curr, nxt), p in transition_probs.items():
+        matrix.loc[curr, nxt] = p
+
+    # Plot heatmap
+    plt.figure(figsize=(8, 6))
+    sns.heatmap(matrix, annot=True, cmap='Blues', vmin=0, vmax=1)
+    plt.title("Behaviour Transition Probabilities - Day 1")
+    plt.ylabel("Current Behaviour")
+    plt.xlabel("Next Behaviour")
+    plt.tight_layout()
+    plt.show()
+
+if __name__ == "__main__":
+    main()

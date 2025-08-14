@@ -1,0 +1,115 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+df = pd.read_csv("a-21082024-142955.csv")
+
+df["head_dx"] = df["head_midpoint_x"].diff()
+df["head_dy"] = df["head_midpoint_y"].diff()
+df["head_displacement"] = np.sqrt(df["head_dx"]**2 + df["head_dy"]**2)
+
+displacement_data = df["head_displacement"].dropna()
+
+# == stats ==
+total_frames = len(displacement_data)
+low_magnitude = (displacement_data < 5).sum()
+elevated_activity = (displacement_data > 10).sum()
+high_peaks = (displacement_data > 20).sum()
+
+low_magnitude_pct = (low_magnitude / total_frames) * 100
+elevated_pct = (elevated_activity / total_frames) * 100
+high_peaks_pct = (high_peaks / total_frames) * 100
+
+print("\n[Head Movement Summary]")
+print(f"Total frames analyzed: {total_frames}")
+print(f"Low-magnitude (<5px): {low_magnitude} frames ({low_magnitude_pct:.1f}%)")
+print(f"Elevated (>10px): {elevated_activity} frames ({elevated_pct:.1f}%)")
+print(f"High peaks (>20px): {high_peaks} frames ({high_peaks_pct:.1f}%)")
+print(f"Mean displacement: {displacement_data.mean():.2f} pixels")
+print(f"Max displacement: {displacement_data.max():.2f} pixels")
+print(f"Moderate (>5px): {(displacement_data > 5).sum()} frames ({((displacement_data > 5).sum() / total_frames) * 100:.2f}%)")
+
+# --- Plot with arrows at true peaks ---
+fig, ax = plt.subplots(figsize=(14, 5))
+ax.plot(displacement_data.index, displacement_data.values, color='orange', lw=1.2)
+ax.set_title("Head Position Change Over Time - DeepLabCut Pose Estimation Data")
+ax.set_xlabel("Frame Index")
+ax.set_ylabel("Frame-to-Frame Head Displacement (pixels)")
+
+# Target regions
+target_frames = [500, 2000, 14000, 32000, 39000]
+
+# Asymmetric search windows: (left, right) within frames
+# 2000, 14000, 39000 -> left-only; 32000 -> right-only
+search_windows = {
+    500:   (250, 120),
+    2000:  (1500, 60),    
+    14000: (800, 120),     
+    32000: (60, 2000),     
+    39000: (2000, 60),     
+}
+
+# Mode per target
+search_modes = {
+    500:   "both",
+    2000:  "left_only",
+    14000: "left_only",
+    32000: "right_only",
+    39000: "left_only",
+}
+
+
+x_index = displacement_data.index.to_numpy()
+y_values = displacement_data.values
+n = len(y_values)
+
+def peak_in_window(frame: int, w_left: int, w_right: int, mode: str):
+    """
+    Find the maximum in a window around 'frame' using 'mode':
+      - 'left_only'  -> [frame - w_left, frame - 1]
+      - 'right_only' -> [frame + 1, frame + w_right]
+      - 'both'       -> [frame - w_left, frame + w_right]
+    Returns (frame_at_peak, value_at_peak).
+    """
+    i0 = int(np.abs(x_index - frame).argmin())
+
+    if mode == "left_only":
+        left = max(0, i0 - w_left)
+        right = max(left, i0 - 1)
+    elif mode == "right_only":
+        left = min(n - 1, i0 + 1)
+        right = min(n - 1, i0 + w_right)
+    else:  # both
+        left = max(0, i0 - w_left)
+        right = min(n - 1, i0 + w_right)
+
+    if right < left:  # empty window fallback
+        return int(x_index[i0]), float(y_values[i0])
+
+    i_local = left + int(np.argmax(y_values[left:right + 1]))
+    return int(x_index[i_local]), float(y_values[i_local])
+
+# Arrow height
+ylim = ax.get_ylim()
+dy = 0.15 * (ylim[1] - ylim[0])
+
+for t in target_frames:
+    wl, wr = search_windows[t]
+    mode = search_modes.get(t, "both")
+    peak_frame, peak_val = peak_in_window(t, wl, wr, mode)
+
+    # Arrow pointing to the exact peak
+    ax.annotate(
+        "", xy=(peak_frame, peak_val), xytext=(peak_frame, peak_val + dy),
+        arrowprops=dict(arrowstyle="-|>", lw=1.8, color="black")
+    )
+    ax.text(
+        peak_frame, peak_val + dy + 0.02*(ylim[1] - ylim[0]),
+        f"Peak (Frame {peak_frame:,})",
+        ha="center", va="bottom", fontsize=9,
+        bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.7)
+    )
+
+ax.margins(x=0.01)
+plt.tight_layout()
+plt.show() 

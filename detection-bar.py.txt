@@ -1,0 +1,51 @@
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Detection rates (recall values)
+behaviors = ['Stalking', 'Freezing', 'Reorienting', 'Attack']
+detection_rates = [29.2, 36.6, 10.3, 0.0]
+
+fig, ax = plt.subplots(figsize=(10, 6))
+
+# Create bars with colour coding based on performance
+colors = ['orange', 'gold', 'lightcoral', 'darkred']
+bars = ax.bar(behaviors, detection_rates, color=colors, alpha=0.8, edgecolor='black', linewidth=1)
+
+# Value labels on top of bars
+for bar, rate in zip(bars, detection_rates):
+    height = bar.get_height()
+    ax.text(bar.get_x() + bar.get_width()/2., height + 1,
+            f'{rate}%', ha='center', va='bottom', fontweight='bold', fontsize=12)
+
+ax.set_ylabel('Detection Rate (%)', fontsize=12, fontweight='bold')
+ax.set_xlabel('Behaviour Category', fontsize=12, fontweight='bold')
+ax.set_title('SimBA Classification Detection Rates by Behaviour Type', fontsize=14, fontweight='bold')
+
+# Set y-axis limits and add reference lines
+ax.set_ylim(0, 80)
+ax.axhline(y=70, color='green', linestyle='--', alpha=0.7, linewidth=2, label='Acceptable threshold (70%)')
+ax.axhline(y=50, color='orange', linestyle='--', alpha=0.7, linewidth=2, label='Poor performance (50%)')
+
+# Add grid
+ax.grid(True, alpha=0.3, axis='y')
+
+# Add legend
+ax.legend(loc='upper right')
+
+# Text box with summary
+summary_text = 'Mean Detection Rate: 19.0%\nAll behaviours below\nacceptable threshold'
+ax.text(0.02, 0.98, summary_text, transform=ax.transAxes, fontsize=10,
+        verticalalignment='top', bbox=dict(boxstyle='round', facecolor='lightgray', alpha=0.8))
+
+plt.tight_layout()
+
+# Add figure caption
+caption = ("Figure 2C. SimBA classification detection rates showing under-detection\n"
+           "across all behavioural categories. Detection rates represent the percentage of\n"
+           "manually labelled behaviours identified by the automated classifier,\n"
+           "demonstrating significant limitations.")
+
+plt.figtext(0.1, 0.02, caption, fontsize=9, ha='left')
+plt.subplots_adjust(bottom=0.2)
+
+plt.show()

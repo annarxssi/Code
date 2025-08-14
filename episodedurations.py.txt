@@ -1,0 +1,13 @@
+import pandas as pd
+
+input_file = "episodes_table.xlsx" 
+output_file = "episodes_with_seconds.xlsx" 
+fps = 90
+
+df = pd.read_excel(input_file)
+
+# === Calculate Duration in Seconds ===
+df['Duration (Seconds)'] = df['Duration (Frames)'] / fps
+
+
+df.to_excel(output_file, index=False)
